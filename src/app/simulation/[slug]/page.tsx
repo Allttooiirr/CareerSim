@@ -44,9 +44,10 @@ export default function SimulationPage() {
     );
   }
 
-  // После проверки career гарантированно имеет тип Career.
-  // Это также позволяет безопасно использовать его внутри функций.
-  const task = getSimulationStep(career, step);
+  // Сохраняем проверенное значение для TypeScript.
+  const selectedCareer = career;
+
+  const task = getSimulationStep(selectedCareer, step);
 
   const feedback =
     choice === null
@@ -65,7 +66,12 @@ export default function SimulationPage() {
 
     if (step >= 2) {
       const total = nextAnswers.reduce((sum, answer, index) => {
-        return sum + getSimulationStep(career, index).scores[answer];
+        const simulationStep = getSimulationStep(
+          selectedCareer,
+          index
+        );
+
+        return sum + simulationStep.scores[answer];
       }, 0);
 
       update((state) => ({
@@ -73,7 +79,7 @@ export default function SimulationPage() {
         attempts: [
           ...state.attempts,
           {
-            slug: career.slug,
+            slug: selectedCareer.slug,
             score: Math.round((total / 30) * 100),
             completedAt: new Date().toISOString(),
             answers: nextAnswers.map(String),
@@ -96,26 +102,37 @@ export default function SimulationPage() {
   }
 
   const totalScore = answers.reduce((sum, answer, index) => {
-    return sum + getSimulationStep(career, index).scores[answer];
+    const simulationStep = getSimulationStep(
+      selectedCareer,
+      index
+    );
+
+    return sum + simulationStep.scores[answer];
   }, 0);
 
   const finalScore = Math.round((totalScore / 30) * 100);
 
   const strongDecisions = answers.filter((answer, index) => {
-    return getSimulationStep(career, index).scores[answer] >= 8;
+    const simulationStep = getSimulationStep(
+      selectedCareer,
+      index
+    );
+
+    return simulationStep.scores[answer] >= 8;
   }).length;
 
   return (
     <Shell>
       <div className="simulation-shell">
         <div className="sim-top">
-          <Link href={`/careers/${career.slug}`}>
+          <Link href={`/careers/${selectedCareer.slug}`}>
             <ArrowLeft size={14} />
             BACK TO ROLE
           </Link>
 
           <span>
-            {career.number} / {career.domain.toUpperCase()}
+            {selectedCareer.number} /{' '}
+            {selectedCareer.domain.toUpperCase()}
           </span>
 
           <span>DEMO SIMULATION</span>
@@ -141,10 +158,10 @@ export default function SimulationPage() {
 
                 <p>
                   Привет! Сегодня ты попробуешь себя в роли{' '}
-                  {career.name}. Я расскажу контекст, а ты выберешь,
-                  как действовать. Здесь нет единственного
-                  универсального рецепта — мы оцениваем качество
-                  подхода.
+                  {selectedCareer.name}. Я расскажу контекст,
+                  а ты выберешь, как действовать. Здесь нет
+                  единственного универсального рецепта — мы
+                  оцениваем качество подхода.
                 </p>
               </div>
             </div>
@@ -216,7 +233,8 @@ export default function SimulationPage() {
         ) : (
           <>
             <div className="task-kicker">
-              SIMULATION COMPLETE / {career.name.toUpperCase()}
+              SIMULATION COMPLETE /{' '}
+              {selectedCareer.name.toUpperCase()}
             </div>
 
             <h1>One experience richer.</h1>
@@ -254,7 +272,11 @@ export default function SimulationPage() {
             </h3>
 
             {answers.map((answer, index) => {
-              const result = getSimulationStep(career, index);
+              const result = getSimulationStep(
+                selectedCareer,
+                index
+              );
+
               const score = result.scores[answer];
 
               return (
@@ -299,3 +321,4 @@ export default function SimulationPage() {
     </Shell>
   );
 }
+
