@@ -1,323 +1,114 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useParams } from 'next/navigation';
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  RotateCcw,
-} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
 
 import { Shell } from '@/components/chrome';
-import { bySlug } from '@/lib/data';
-import { getSimulationStep } from '@/lib/simulation';
-import { useCareerStore } from '@/components/providers';
+import { CareerGrid } from '@/components/career-card';
+import { careers, directions } from '@/lib/data';
 
-export default function SimulationPage() {
-  const params = useParams<{ slug: string }>();
+export default function CareersPage() {
+  const [q, setQ] = useState('');
+  const [domain, setDomain] = useState('all');
+  const [sort, setSort] = useState('default');
 
-  const career = bySlug(params.slug);
-  const { update } = useCareerStore();
+  const filtered = useMemo(() => {
+    const results = careers.filter((career) => {
+      const matchesDomain =
+        domain === 'all' || career.domainSlug === domain;
 
-  const [step, setStep] = useState(0);
-  const [choice, setChoice] = useState<number | null>(null);
-  const [answers, setAnswers] = useState<number[]>([]);
-  const [done, setDone] = useState(false);
+      const searchText =
+        `${career.name} ${career.short} ${career.skills.join(' ')}`
+          .toLowerCase();
 
-  useEffect(() => {
-    setStep(0);
-    setChoice(null);
-    setAnswers([]);
-    setDone(false);
-  }, [params.slug]);
+      const matchesSearch = searchText.includes(q.toLowerCase());
 
-  if (!career) {
-    return (
-      <Shell>
-        <div className="empty-state">
-          Профессия не найдена.
-        </div>
-      </Shell>
-    );
-  }
+      return matchesDomain && matchesSearch;
+    });
 
-  // Сохраняем проверенное значение для TypeScript.
-  const selectedCareer = career;
-
-  const task = getSimulationStep(selectedCareer, step);
-
-  const feedback =
-    choice === null
-      ? null
-      : {
-          score: task.scores[choice],
-          feedback: task.feedback[choice],
-        };
-
-  function next() {
-    if (choice === null) return;
-
-    const nextAnswers = [...answers, choice];
-
-    setAnswers(nextAnswers);
-
-    if (step >= 2) {
-      const total = nextAnswers.reduce((sum, answer, index) => {
-        const simulationStep = getSimulationStep(
-          selectedCareer,
-          index
-        );
-
-        return sum + simulationStep.scores[answer];
-      }, 0);
-
-      update((state) => ({
-        ...state,
-        attempts: [
-          ...state.attempts,
-          {
-            slug: selectedCareer.slug,
-            score: Math.round((total / 30) * 100),
-            completedAt: new Date().toISOString(),
-            answers: nextAnswers.map(String),
-          },
-        ],
-      }));
-
-      setDone(true);
-    } else {
-      setStep((current) => current + 1);
-      setChoice(null);
+    if (sort === 'az') {
+      results.sort((a, b) => a.name.localeCompare(b.name));
     }
-  }
 
-  function restart() {
-    setStep(0);
-    setChoice(null);
-    setAnswers([]);
-    setDone(false);
-  }
+    if (sort === 'za') {
+      results.sort((a, b) => b.name.localeCompare(a.name));
+    }
 
-  const totalScore = answers.reduce((sum, answer, index) => {
-    const simulationStep = getSimulationStep(
-      selectedCareer,
-      index
-    );
-
-    return sum + simulationStep.scores[answer];
-  }, 0);
-
-  const finalScore = Math.round((totalScore / 30) * 100);
-
-  const strongDecisions = answers.filter((answer, index) => {
-    const simulationStep = getSimulationStep(
-      selectedCareer,
-      index
-    );
-
-    return simulationStep.scores[answer] >= 8;
-  }).length;
+    return results;
+  }, [q, domain, sort]);
 
   return (
     <Shell>
-      <div className="simulation-shell">
-        <div className="sim-top">
-          <Link href={`/careers/${selectedCareer.slug}`}>
-            <ArrowLeft size={14} />
-            BACK TO ROLE
-          </Link>
-
-          <span>
-            {selectedCareer.number} /{' '}
-            {selectedCareer.domain.toUpperCase()}
-          </span>
-
-          <span>DEMO SIMULATION</span>
+      <section className="page-intro">
+        <div className="eyebrow">
+          <span />
+          THE CAREER INDEX / 001—024
         </div>
 
-        {!done ? (
-          <>
-            <div className="progress-track">
-              <span
-                style={{
-                  width: `${((step + 1) / 3) * 100}%`,
-                }}
-              />
-            </div>
+        <h1>Find your kind of work.</h1>
 
-            <div className="manager">
-              <div className="manager-avatar">M</div>
+        <p>
+          24 профессии. 6 направлений. Не нужно знать ответ
+          заранее — достаточно выбрать, что хочется исследовать.
+        </p>
+      </section>
 
-              <div>
-                <strong>
-                  Ваш виртуальный руководитель · Мария
-                </strong>
+      <section className="section" style={{ paddingTop: 20 }}>
+        <div className="filter-bar">
+          <label className="search-box">
+            <Search size={16} />
 
-                <p>
-                  Привет! Сегодня ты попробуешь себя в роли{' '}
-                  {selectedCareer.name}. Я расскажу контекст,
-                  а ты выберешь, как действовать. Здесь нет
-                  единственного универсального рецепта — мы
-                  оцениваем качество подхода.
-                </p>
-              </div>
-            </div>
+            <input
+              value={q}
+              onChange={(event) => setQ(event.target.value)}
+              placeholder="Название, навык или интерес..."
+            />
+          </label>
 
-            <div className="task-kicker">
-              ASSIGNMENT 0{step + 1} / 03
-            </div>
+          <select
+            className="filter-select"
+            value={domain}
+            onChange={(event) => setDomain(event.target.value)}
+          >
+            <option value="all">Все направления</option>
 
-            <h1>{task.title}</h1>
-
-            <p className="task-copy">{task.prompt}</p>
-
-            <div className="answer-list">
-              {task.options.map((option, index) => (
-                <button
-                  key={option}
-                  type="button"
-                  className={
-                    choice === index
-                      ? 'answer-option chosen'
-                      : 'answer-option'
-                  }
-                  onClick={() => setChoice(index)}
-                >
-                  <b>0{index + 1}</b>
-                  {option}
-                </button>
-              ))}
-            </div>
-
-            {feedback && (
-              <div className="feedback">
-                <strong>
-                  {feedback.score >= 8
-                    ? 'Good judgement.'
-                    : feedback.score >= 4
-                      ? 'A useful start.'
-                      : 'Consider another angle.'}
-                </strong>
-
-                <br />
-
-                {feedback.feedback}
-              </div>
-            )}
-
-            <div className="sim-controls">
-              <span
-                className="subtle"
-                style={{ font: '10px var(--mono)' }}
+            {directions.map((direction) => (
+              <option
+                key={direction.slug}
+                value={direction.slug}
               >
-                STEP {step + 1} OF 3
-              </span>
+                {direction.name}
+              </option>
+            ))}
+          </select>
 
-              <button
-                type="button"
-                className="button-primary"
-                disabled={choice === null}
-                onClick={next}
-              >
-                {step === 2
-                  ? 'Завершить и увидеть результат'
-                  : 'Следующий шаг'}
+          <select
+            className="filter-select"
+            value={sort}
+            onChange={(event) => setSort(event.target.value)}
+          >
+            <option value="default">По умолчанию</option>
+            <option value="az">По алфавиту</option>
+            <option value="za">В обратном порядке</option>
+          </select>
 
-                <ArrowRight size={15} />
-              </button>
-            </div>
-          </>
+          <span
+            className="subtle"
+            style={{ font: '10px var(--mono)' }}
+          >
+            {filtered.length} RESULTS
+          </span>
+        </div>
+
+        {filtered.length > 0 ? (
+          <CareerGrid items={filtered} />
         ) : (
-          <>
-            <div className="task-kicker">
-              SIMULATION COMPLETE /{' '}
-              {selectedCareer.name.toUpperCase()}
-            </div>
-
-            <h1>One experience richer.</h1>
-
-            <p className="task-copy">
-              Ты прошёл учебный сценарий. Результат показывает,
-              как ты справился именно с этим кейсом, а не
-              определяет твою пригодность к профессии.
-            </p>
-
-            <div className="result-score">
-              {finalScore}
-              <small> / 100</small>
-            </div>
-
-            <div className="result-grid">
-              <div className="result-stat">
-                <strong>{strongDecisions}/3</strong>
-                <span>STRONG DECISIONS</span>
-              </div>
-
-              <div className="result-stat">
-                <strong>{answers.length}</strong>
-                <span>STEPS COMPLETED</span>
-              </div>
-
-              <div className="result-stat">
-                <strong>+1</strong>
-                <span>EXPERIENCE</span>
-              </div>
-            </div>
-
-            <h3 style={{ fontWeight: 500 }}>
-              Your feedback
-            </h3>
-
-            {answers.map((answer, index) => {
-              const result = getSimulationStep(
-                selectedCareer,
-                index
-              );
-
-              const score = result.scores[answer];
-
-              return (
-                <div className="feedback" key={index}>
-                  <strong>
-                    Step 0{index + 1} ·{' '}
-                    {score >= 8
-                      ? 'Strong approach'
-                      : score >= 4
-                        ? 'Room to develop'
-                        : 'Alternative to consider'}
-                  </strong>
-
-                  <br />
-
-                  {result.feedback[answer]}
-                </div>
-              );
-            })}
-
-            <div className="sim-controls">
-              <button
-                type="button"
-                className="button-quiet"
-                onClick={restart}
-              >
-                <RotateCcw size={14} />
-                Пройти ещё раз
-              </button>
-
-              <Link
-                href="/dashboard"
-                className="button-primary"
-              >
-                Мой прогресс
-                <CheckCircle2 size={15} />
-              </Link>
-            </div>
-          </>
+          <div className="empty-state">
+            Ничего не найдено. Попробуй изменить запрос или фильтр.
+          </div>
         )}
-      </div>
+      </section>
     </Shell>
   );
 }
